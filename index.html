@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<div class="game-container">
+  <h1>本格チンチロゲーム（3回振れるルール）</h1>
+  
+  <div class="money-zone">
+    <p>💰 あなたの所持金: <span id="my-money">10000</span>円</p>
+    <div id="bet-area">
+      <label for="bet-input">掛け金：</label>
+      <input type="number" id="bet-input" value="1000" min="1" max="10000"> 円
+    </div>
+  </div>
+  
+  <div class="status-zone">
+    <p id="turn-info">あなたの番です。掛け金を決めてサイコロを振ってください。</p>
+    <p id="roll-count">第 1 回目の振出（残り 3 回）</p>
+    <p id="dice-display">🎲 🎲 🎲</p>
+    <p id="result-message"></p>
+  </div>
+
+  <button id="roll-btn">サイコロを振る</button>
+  <button id="reset-btn" style="display:none;">次のゲームへ</button>
+</div>
