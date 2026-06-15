@@ -29,7 +29,7 @@ function rollChinchiro() {
   let d1 = Math.floor(Math.random() * 6) + 1;
   let d2 = Math.floor(Math.random() * 6) + 1;
   let d3 = Math.floor(Math.random() * 6) + 1;
-  let diceText = `🎲 ${d1} 🎲 ${d2} 🎲 ${d3}`;
+  let diceText = ` ${d1}  ${d2}  ${d3}`;
 
   // ピンゾロ -> 5倍
   if (d1 === 1 && d2 === 1 && d3 === 1) {
@@ -97,7 +97,7 @@ rollBtn.addEventListener("click", () => {
         return;
       }
       if (currentBet > myMoney) {
-        alert("所持金以上の掛け金は賭けられません！");
+        alert("所持金以上の掛け金は賭けられません");
         return;
       }
       betArea.style.display = "none";
@@ -118,8 +118,8 @@ rollBtn.addEventListener("click", () => {
       turnInfo.textContent = "親（CPU）の番です。";
       rollCountDisplay.textContent = "親の出目を計算中...";
     } else {
-      // 目無しでまだ回数が残っている場合
-      resultMessage.textContent = `目無し！ 役が決まりませんでした。`;
+      // 目無しでまだ回数残っている場合
+      resultMessage.textContent = `目無し！ `;
       rollCount++;
       rollCountDisplay.textContent = `第 ${rollCount} 回目の振出（残り ${4 - rollCount} 回）`;
       rollBtn.textContent = `${rollCount}回目を振る`;
@@ -129,13 +129,44 @@ rollBtn.addEventListener("click", () => {
     // 親（CPU）のターン（3回分の処理を一瞬で行う）
     cpuResult = processCpuTurn();
     diceDisplay.textContent = cpuResult.diceText;
+    resultMessage.textContent = ""; // メッセージをクリアして結果を書き込む準備
 
-    // お互いの損益を計算
-    let playerPayout = calculatePayout(currentBet, playerResult.rate);
-    let cpuPayout = calculatePayout(currentBet, cpuResult.rate);
+    // 1. まず純粋に「役の倍率」で勝敗を比較する
+    let isPlayerWin = false;
+    let isCpuWin = false;
 
-    // 最終的なプレイヤーの収支
-    let totalChange = playerPayout - cpuPayout;
+    if (playerResult.rate > cpuResult.rate) {
+      isPlayerWin = true;
+    } else if (playerResult.rate < cpuResult.rate) {
+      isCpuWin = true;
+    } else {
+      // 2. 倍率が同じ場合、出目の強さで比較する
+      // 役の名前から数字の部分を抜き出す（正規表現で数字を取得、なければ0）
+      const playerNum = parseInt((playerResult.name.match(/\d+/) || [0])[0], 10);
+      const cpuNum = parseInt((cpuResult.name.match(/\d+/) || [0])[0], 10);
+
+      if (playerNum > cpuNum) {
+        isPlayerWin = true;
+        resultMessage.innerHTML += `<small style="color: gray;">※倍率同点につき、出目の強さ（${playerNum} vs ${cpuNum}）であなたの勝ち！</small><br>`;
+      } else if (playerNum < cpuNum) {
+        isCpuWin = true;
+        resultMessage.innerHTML += `<small style="color: gray;">※倍率同点につき、出目の強さ（${playerNum} vs ${cpuNum}）で親の勝ち！</small><br>`;
+      } else {
+        // 出目の数字まで完全に同じなら「親の勝ち」にする
+        isCpuWin = true;
+        resultMessage.innerHTML += `<small style="color: gray;">※出目まで完全に同点（${playerNum} vs ${cpuNum}）のため、親の勝ち！</small><br>`;
+      }
+    }
+
+    // 3. 勝った方が「自分の役の倍率」で計算されたお金を獲得（または支払う）
+    let totalChange = 0;
+    if (isPlayerWin) {
+      totalChange = calculatePayout(currentBet, playerResult.rate);
+    } else if (isCpuWin) {
+      totalChange = -1 * calculatePayout(currentBet, cpuResult.rate);
+    }
+
+    // 4. 所持金の更新
     myMoney += totalChange;
 
     // 画面の更新
@@ -146,29 +177,41 @@ rollBtn.addEventListener("click", () => {
                     `親(CPU): ${cpuResult.name} (${cpuResult.rate}倍) <br><br>`;
     
     if (totalChange > 0) {
-      matchText += `<strong style="color: green;">🎉 勝利！ ＋${totalChange}円</strong>`;
+      matchText += `<strong style="color: green;"> 勝利！ ＋${totalChange}円</strong>`;
     } else if (totalChange < 0) {
-      matchText += `<strong style="color: red;">💀 敗北… ${totalChange}円</strong>`;
+      matchText += `<strong style="color: red;"> 敗北… ${totalChange}円</strong>`;
     } else {
-      matchText += `<strong>🤝 引き分け（増減なし）</strong>`;
+      matchText += `<strong> 引き分け（増減なし）</strong>`;
     }
 
-    resultMessage.innerHTML = matchText;
+    resultMessage.innerHTML += matchText;
 
-    // 破産チェック
+    // 破産 ＆ ゲームクリアチェック
     if (myMoney <= 0) {
       turnInfo.textContent = "GAME OVER";
-      resultMessage.innerHTML += "<br><br><strong>所持金がなくなりました。ページを再読み込みしてください。</strong>";
+      resultMessage.innerHTML += "<br><br><strong style='color: red; font-size: 1.2em;'>所持金がなくなりました。破産です！ページを再読み込みしてください。</strong>";
       rollBtn.style.display = "none";
+      resetBtn.style.display = "none";
+    } else if (myMoney >= 500000) {
+      turnInfo.textContent = " GAME CLEAR !! ";
+      resultMessage.innerHTML += "<br><br><strong style='color: orange; font-size: 1.4em; text-shadow: 1px 1px 0 #000;'>🏆 目標金額（500,000円）達成！ゲームクリアです！ 🏆</strong>";
+      rollBtn.style.display = "none";
+      resetBtn.style.display = "none";
     } else {
       rollBtn.style.display = "none";
-      resetBtn.style.display = "block";
+      resetBtn.style.display = "inline-block"; // 中央寄せが崩れないようinline-blockに
     }
   }
 });
 
 // 次のゲームへの処理
 resetBtn.addEventListener("click", () => {
+  // すでに50万以上持っていたら処理を中断
+  if (myMoney >= 500000) {
+    alert("ゲームはクリアされています！");
+    return;
+  }
+
   isPlayerTurn = true;
   rollCount = 1;
   playerResult = null;
@@ -182,10 +225,10 @@ resetBtn.addEventListener("click", () => {
   betArea.style.display = "block";
   turnInfo.textContent = "あなたの番です。掛け金を決めてサイコロを振ってください。";
   rollCountDisplay.textContent = "第 1 回目の振出（残り 3 回）";
-  diceDisplay.textContent = "🎲 🎲 🎲";
+  diceDisplay.textContent = " 🎲 ";
   resultMessage.textContent = "";
   
   rollBtn.textContent = "サイコロを振る";
-  rollBtn.style.display = "block";
+  rollBtn.style.display = "inline-block"; // 中央寄せキープ
   resetBtn.style.display = "none";
 });

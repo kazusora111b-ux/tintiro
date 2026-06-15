@@ -1,6 +1,12 @@
 body {
   font-family: system-ui;
-  background: #f06d06;
+  background: #00cdec;
   color: white;
   text-align: center;
+}
+/* ボタン全体を中央に寄せる設定 */
+#roll-btn, #reset-btn {
+    display: block;
+    margin: 20px auto; /* 上下に20pxの隙間をあけ、左右は自動で中央寄せ */
+    text-align: center;
 }
