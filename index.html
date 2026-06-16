@@ -1,27 +1,42 @@
 <!DOCTYPE html>
 <html lang="ja">
-<link rel="stylesheet" href="style.css">
-<script src="script.js" defer></script>
 <head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+  <title>チンチロ</title>
+</head>
+<body>
 
 <div class="game-container">
   <h1>チンチロ</h1>
+  <h1>目標金額 [<span id="target-money">-</span>] 円！</h1>
+  <p>※目標金額は最初の所持金の250倍です</p>
   
+  <div id="init-area" style="margin-bottom: 20px; padding: 15px; border: 1px dashed #ccc;">
+    <label for="init-money-input">最初の所持金：</label>
+    <input type="text" id="init-money-input" value="10000"> 円
+    <button id="start-game-btn">この所持金でゲーム開始</button>
+  </div>
+
   <div class="money-zone">
     <p> あなたの所持金: <span id="my-money">10000</span>円</p>
-    <div id="bet-area">
+    <div id="bet-area" style="display: none;">
       <label for="bet-input">掛け金：</label>
-      <input type="number" id="bet-input" value="1000" min="1" max="10000"> 円
+      <input type="text" id="bet-input" value="1000"> 円
     </div>
   </div>
   
   <div class="status-zone">
-    <p id="turn-info">あなたの番です。掛け金を決めてサイコロを振ってください。</p>
-    <p id="roll-count">第 1 回目の振出（残り 3 回）</p>
+    <p id="turn-info">最初に所持金を設定して「ゲーム開始」を押してください。</p>
+    <p id="roll-count" style="display: none;">第 1 回目の振出（残り 3 回）</p>
     <p id="dice-display"> 🎲 </p>
     <p id="result-message"></p>
   </div>
 
-  <button id="roll-btn">サイコロを振る</button>
+  <button id="roll-btn" style="display: none;">サイコロを振る</button>
   <button id="reset-btn" style="display:none;">次のゲームへ</button>
 </div>
+
+</body>
+</html>
