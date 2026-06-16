@@ -9,7 +9,7 @@ const resultMessage = document.getElementById("result-message");
 const rollBtn = document.getElementById("roll-btn");
 const resetBtn = document.getElementById("reset-btn");
 
-// 【追加】目標金額を表示する要素と、目標金額を保持する変数
+// 目標金額を表示する要素と、目標金額を保持する変数
 const targetMoneyDisplay = document.getElementById("target-money");
 let targetMoney = 0n;
 
@@ -64,7 +64,7 @@ startGameBtn.addEventListener("click", () => {
   myMoney = parsedInitMoney;
   myMoneyDisplay.textContent = formatBigInt(myMoney);
 
-  // 【追加・修正】目標金額を「最初の所持金の250倍」に設定し、画面のテキストを書き換える
+  // 目標金額を「最初の所持金の250倍」に設定
   targetMoney = myMoney * 250n;
   targetMoneyDisplay.textContent = formatBigInt(targetMoney);
 
@@ -115,14 +115,9 @@ function rollChinchiro() {
   return { name: "目無し", rate: -1n, diceText, isFixed: false };
 }
 
-// 金額の変動計算関数
-function calculatePayout(bet, rate) {
-  if (rate > 0n) {
-    return bet * rate;
-  } else {
-    let n = rate < 0n ? -rate : rate;
-    return bet * (n - 1n); 
-  }
+// 金額の変動計算関数（純粋に適用する「正の倍率」を受け取って計算するようにシンプル化）
+function calculatePayout(bet, appliedRate) {
+  return bet * appliedRate;
 }
 
 // 親(CPU)のターンを自動で処理する関数
@@ -183,6 +178,7 @@ rollBtn.addEventListener("click", () => {
     diceDisplay.textContent = cpuResult.diceText;
     resultMessage.textContent = ""; 
 
+    // 1. 勝敗判定（獲得倍率の数値をそのまま比較：出目(2n)はヒフミ(-3n)より大きいので勝ち）
     let isPlayerWin = false;
     let isCpuWin = false;
     let isAbsoluteDraw = false; 
@@ -207,24 +203,30 @@ rollBtn.addEventListener("click", () => {
       }
     }
 
+    // 2. 【重要】適用する倍率の決定（お互いの役の絶対値が大きい方を採用する）
+    const playerAbsRate = playerResult.rate < 0n ? -playerResult.rate : playerResult.rate;
+    const cpuAbsRate = cpuResult.rate < 0n ? -cpuResult.rate : cpuResult.rate;
+    
+    // 基本は絶対値が大きい方を採用
+    let appliedRate = playerAbsRate > cpuAbsRate ? playerAbsRate : cpuAbsRate;
+    
+    // 【特殊ルール調整】マイナス役（ヒフミ・ションベン・目無し）自体の支払いは「倍率の絶対値通り（3倍、2倍、1倍）」にするため調整
+    // (以前のロジックで引いていた -1n を適用させず、純粋に絶対値の倍率をそのまま動かす形に統一)
+    if (appliedRate === 0n) appliedRate = 1n; 
+
+    // 3. 勝敗に応じた資金移動の計算
     let totalChange = 0n;
 
     if (isAbsoluteDraw) {
-      const payoutAmount = calculatePayout(currentBet, cpuResult.rate);
-      totalChange = -1n * payoutAmount;
+      // 完全同点（ヒフミ同士など）は親の勝ち。絶対値分の倍率（3倍）をプレイヤーが支払う
+      totalChange = -1n * calculatePayout(currentBet, appliedRate);
       resultMessage.innerHTML += `<small style="color: gray;">※役・出目まで完全に同点のため、親の勝ち！</small><br>`;
     } else if (isPlayerWin) {
-      if (playerResult.rate > 0n) {
-        totalChange = calculatePayout(currentBet, playerResult.rate);
-      } else {
-        totalChange = calculatePayout(currentBet, cpuResult.rate);
-      }
+      // プレイヤーの勝利（例: 自分が出目2倍、相手がヒフミ-3倍 の時、絶対値が大きい3倍を適用して3倍分を貰う）
+      totalChange = calculatePayout(currentBet, appliedRate);
     } else if (isCpuWin) {
-      if (cpuResult.rate > 0n) {
-        totalChange = -1n * calculatePayout(currentBet, cpuResult.rate);
-      } else {
-        totalChange = -1n * calculatePayout(currentBet, playerResult.rate);
-      }
+      // 親（CPU）の勝利（例: 自分がヒフミ-3倍、相手が出目2倍 の時、絶対値が大きい3倍を適用して3倍分を支払う）
+      totalChange = -1n * calculatePayout(currentBet, appliedRate);
     }
 
     myMoney += totalChange;
@@ -234,6 +236,7 @@ rollBtn.addEventListener("click", () => {
 
     let matchText = `あなた: ${playerResult.name} (${formatBigInt(playerResult.rate)}倍) <br> ` +
                     `親(CPU): ${cpuResult.name} (${formatBigInt(cpuResult.rate)}倍) <br>` +
+                    `適用された支払い倍率: ${formatBigInt(appliedRate)}倍 <br>` +
                     `勝負掛け金: ${formatBigInt(currentBet)}円 <br><br>`;
     
     if (totalChange > 0n) {
@@ -252,9 +255,8 @@ rollBtn.addEventListener("click", () => {
       rollBtn.style.display = "none";
       resetBtn.style.display = "none";
     } else if (myMoney >= targetMoney) {
-      // 【修正】固定値(2500000n)から、動的な目標金額(targetMoney)での判定に変更
       turnInfo.textContent = "🎉 GAME CLEAR !! 🎉";
-      resultMessage.innerHTML += `<br><br><strong style='color: orange; font-size: 1.4em; text-shadow: 1px 1px 0 #000;'>🏆 目標金額（${formatBigInt(targetMoney)}円）達成！ゲームクリアです！ 🏆</strong>`;
+      resultMessage.innerHTML += "<br><br><strong style='color: orange; font-size: 1.4em; text-shadow: 1px 1px 0 #000;'>🏆 目標金額（${formatBigInt(targetMoney)}円）達成！ゲームクリアです！ 🏆</strong>";
       rollBtn.style.display = "none";
       resetBtn.style.display = "none";
     } else {
@@ -266,7 +268,6 @@ rollBtn.addEventListener("click", () => {
 
 // 次のゲームへの処理
 resetBtn.addEventListener("click", () => {
-  // 【修正】ここも動的な目標金額でチェック
   if (myMoney >= targetMoney) {
     alert("ゲームはクリアされています！");
     return;
